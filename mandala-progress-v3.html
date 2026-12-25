@@ -1,0 +1,1105 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>AI Engineering Mandala</title>
+<style>
+  :root {
+    --paper: #f7f6f1;
+    --card: #fdfdfa;
+    --ink: #1c2b3a;
+    --pencil: #5d6876;
+    --faint: #8a93a0;
+    --line: #d5d9de;
+    --blue: #2d5c8a;
+    --blue-deep: #24507a;
+    --blue-soft: #e6eef6;
+    --done: #2f7d5b;
+    --done-soft: #e3f0e8;
+    --serif: Charter, "Bitstream Charter", "Sitka Text", Georgia, serif;
+    --sans: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  }
+
+  * { box-sizing: border-box; }
+
+  body {
+    margin: 0;
+    min-height: 100vh;
+    background-color: var(--paper);
+    background-image: linear-gradient(var(--line) 1px, transparent 1px),
+                      linear-gradient(90deg, var(--line) 1px, transparent 1px);
+    background-size: 28px 28px;
+    background-position: -1px -1px;
+    color: var(--ink);
+    font-family: var(--sans);
+  }
+
+  .page {
+    max-width: 920px;
+    margin: 0 auto;
+    padding: max(28px, env(safe-area-inset-top)) 16px max(56px, env(safe-area-inset-bottom));
+  }
+
+  header {
+    display: grid;
+    gap: 16px;
+    margin-bottom: 22px;
+  }
+
+  h1 {
+    margin: 0;
+    font-family: var(--serif);
+    font-weight: 700;
+    font-size: clamp(1.5rem, 3.8vw, 2.1rem);
+    letter-spacing: -0.01em;
+  }
+
+  .progress-row {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    flex-wrap: wrap;
+  }
+
+  .big {
+    font-family: var(--serif);
+    font-size: 2.3rem;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    line-height: 1;
+  }
+
+  .big small {
+    font-size: 1rem;
+    color: var(--pencil);
+    font-weight: 400;
+  }
+
+  .track {
+    flex: 1;
+    min-width: 160px;
+    height: 6px;
+    background: var(--line);
+    border-radius: 3px;
+    overflow: hidden;
+  }
+
+  .track span {
+    display: block;
+    height: 100%;
+    width: 0;
+    background: var(--done);
+    transition: width 0.5s cubic-bezier(0.2, 0.7, 0.2, 1);
+  }
+
+  .toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    align-items: center;
+  }
+
+  .toolbar .note {
+    margin-left: auto;
+    font-size: 0.8rem;
+    color: var(--faint);
+  }
+
+  button {
+    font: inherit;
+    font-size: 0.88rem;
+    color: var(--ink);
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    padding: 8px 13px;
+    cursor: pointer;
+    transition: border-color 0.15s ease, color 0.15s ease;
+  }
+
+  button:hover { border-color: var(--ink); }
+
+  button:focus-visible,
+  [role="button"]:focus-visible,
+  [role="checkbox"]:focus-visible,
+  textarea:focus-visible,
+  input:focus-visible {
+    outline: 2px solid var(--blue);
+    outline-offset: 2px;
+  }
+
+  button.danger:hover { color: #9b3b2a; border-color: #9b3b2a; }
+
+  /* ---------- Mandala (Sudoku-style grid) ---------- */
+
+  .mandala {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 6px;
+    padding: 6px;
+    background: var(--ink);
+    border-radius: 10px;
+  }
+
+  .block {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 3px;
+    padding: 3px;
+    background: var(--line);
+    border-radius: 6px;
+  }
+
+  .block.goal-block { background: var(--blue); }
+
+  .cell {
+    position: relative;
+    aspect-ratio: 1 / 1;
+    min-width: 0;
+    padding: 8px 9px;
+    background: var(--card);
+    border-radius: 4px;
+    cursor: pointer;
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-start;
+    font-size: clamp(0.66rem, 1.7vw, 0.85rem);
+    line-height: 1.25;
+    color: var(--ink);
+    overflow: hidden;
+    user-select: none;
+    transition: background-color 0.15s ease;
+  }
+
+  .cell:hover { background: #fff; }
+
+  .txt {
+    display: -webkit-box;
+    -webkit-line-clamp: 4;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+    word-break: break-word;
+    padding-right: 16px;
+  }
+
+  .cell.empty .txt { color: var(--faint); font-style: italic; }
+
+  .cell.doing { box-shadow: inset 3px 0 0 var(--blue); }
+
+  .cell.done { background: var(--done-soft); }
+  .cell.done:hover { background: #d5eadd; }
+  .cell.done .txt {
+    color: #3d5a4b;
+    text-decoration: line-through;
+    text-decoration-thickness: 1px;
+  }
+
+  .check {
+    position: absolute;
+    top: 7px;
+    right: 7px;
+    width: 15px;
+    height: 15px;
+    border: 1.5px solid var(--faint);
+    border-radius: 4px;
+    background: #fff;
+    display: grid;
+    place-items: center;
+    font-size: 10px;
+    font-weight: 700;
+    line-height: 1;
+    color: #fff;
+    cursor: pointer;
+    transition: border-color 0.15s ease, background-color 0.15s ease, transform 0.15s ease;
+  }
+
+  .check:hover { border-color: var(--ink); transform: scale(1.08); }
+
+  .cell.done .check { background: var(--done); border-color: var(--done); }
+
+  .cell.pop .check { animation: pop 0.35s cubic-bezier(0.2, 0.9, 0.3, 1.4); }
+
+  @keyframes pop {
+    0%   { transform: scale(0.4); }
+    70%  { transform: scale(1.25); }
+    100% { transform: scale(1); }
+  }
+
+  .cell.core {
+    background: var(--blue-soft);
+    justify-content: space-between;
+    text-align: left;
+  }
+
+  .cell.core:hover { background: #d8e5f1; }
+
+  .core-name {
+    font-family: var(--serif);
+    font-weight: 700;
+    font-size: 1.02em;
+    line-height: 1.15;
+    display: -webkit-box;
+    -webkit-line-clamp: 3;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+    word-break: break-word;
+  }
+
+  .core-project {
+    font-size: 0.82em;
+    color: var(--pencil);
+    line-height: 1.2;
+    display: -webkit-box;
+    -webkit-line-clamp: 3;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+    word-break: break-word;
+  }
+
+  .core-count {
+    font-size: 0.78em;
+    font-weight: 600;
+    color: var(--blue);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .cell.core.bump .core-count { animation: bump 0.4s ease; }
+
+  @keyframes bump {
+    0%   { transform: translateY(0); }
+    40%  { transform: translateY(-3px); }
+    100% { transform: translateY(0); }
+  }
+
+  .cell.goal {
+    background: var(--blue);
+    color: #fff;
+    justify-content: center;
+    align-items: center;
+    text-align: center;
+  }
+
+  .cell.goal:hover { background: var(--blue-deep); }
+
+  .goal-text {
+    font-family: var(--serif);
+    font-weight: 700;
+    font-size: clamp(0.85rem, 2.6vw, 1.2rem);
+    line-height: 1.2;
+    display: -webkit-box;
+    -webkit-line-clamp: 4;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+
+  /* ---------- Side quests ---------- */
+
+  .side-quests {
+    margin-top: 32px;
+  }
+
+  .side-quests > h2 {
+    margin: 0 0 4px;
+    font-family: var(--serif);
+    font-size: 1.35rem;
+  }
+
+  .side-intro {
+    margin: 0 0 16px;
+    font-size: 0.9rem;
+    color: var(--pencil);
+  }
+
+  .quest {
+    background: var(--card);
+    border: 1px dashed var(--faint);
+    border-radius: 10px;
+    padding: 16px 18px;
+    margin-bottom: 14px;
+  }
+
+  .quest-head {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+    margin-bottom: 10px;
+  }
+
+  .quest-title {
+    margin: 0;
+    font-family: var(--serif);
+    font-size: 1.12rem;
+    flex: 1;
+    min-width: 0;
+  }
+
+  .quest-meta {
+    font-size: 0.8rem;
+    color: var(--blue);
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .icon-btn {
+    padding: 4px 9px;
+    font-size: 0.8rem;
+    color: var(--pencil);
+  }
+
+  .icon-btn:hover { color: #9b3b2a; border-color: #9b3b2a; }
+
+  .subtasks {
+    list-style: none;
+    margin: 0 0 12px;
+    padding: 0;
+    display: grid;
+    gap: 4px;
+  }
+
+  .subtasks li {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 6px 4px;
+    border-radius: 6px;
+    transition: background-color 0.15s ease;
+  }
+
+  .subtasks li:hover { background: var(--paper); }
+
+  .sub-check {
+    flex: none;
+    width: 20px;
+    height: 20px;
+    padding: 0;
+    border-radius: 5px;
+    display: grid;
+    place-items: center;
+    font-size: 12px;
+    font-weight: 700;
+    line-height: 1;
+    color: #fff;
+    background: #fff;
+    border: 1.5px solid var(--faint);
+  }
+
+  .sub-check:hover { border-color: var(--ink); transform: scale(1.06); }
+
+  .subtasks li.done .sub-check { background: var(--done); border-color: var(--done); }
+
+  .sub-text {
+    flex: 1;
+    min-width: 0;
+    font-size: 0.93rem;
+    word-break: break-word;
+  }
+
+  .subtasks li.done .sub-text {
+    color: #3d5a4b;
+    text-decoration: line-through;
+    text-decoration-thickness: 1px;
+  }
+
+  .add-row {
+    display: flex;
+    gap: 8px;
+  }
+
+  .add-row input {
+    flex: 1;
+    min-width: 0;
+    font: inherit;
+    font-size: 0.9rem;
+    padding: 8px 10px;
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    background: #fff;
+    color: var(--ink);
+  }
+
+  .add-quest {
+    margin-top: 6px;
+    padding-top: 14px;
+    border-top: 1px solid var(--line);
+  }
+
+  .add-quest h3 {
+    margin: 0 0 8px;
+    font-size: 0.95rem;
+    font-weight: 600;
+  }
+
+  footer {
+    margin-top: 28px;
+    font-size: 0.82rem;
+    color: var(--pencil);
+    line-height: 1.55;
+  }
+
+  /* ---------- Editor dialog ---------- */
+
+  dialog {
+    width: min(460px, calc(100vw - 32px));
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    padding: 22px;
+    background: var(--card);
+    color: var(--ink);
+    font-family: var(--sans);
+    box-shadow: 0 16px 48px rgba(28, 43, 58, 0.2);
+  }
+
+  dialog[open] { animation: dialog-in 0.2s ease-out; }
+
+  @keyframes dialog-in {
+    from { opacity: 0; transform: translateY(8px) scale(0.98); }
+    to   { opacity: 1; transform: none; }
+  }
+
+  dialog::backdrop { background: rgba(28, 43, 58, 0.3); }
+
+  dialog h2 {
+    margin: 0 0 14px;
+    font-family: var(--serif);
+    font-size: 1.2rem;
+  }
+
+  dialog label {
+    display: block;
+    font-size: 0.82rem;
+    color: var(--pencil);
+    margin: 14px 0 6px;
+  }
+
+  dialog label:first-of-type { margin-top: 0; }
+
+  textarea, input[type="text"] {
+    width: 100%;
+    font: inherit;
+    font-size: 0.95rem;
+    padding: 10px;
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    background: #fff;
+    color: var(--ink);
+  }
+
+  textarea { min-height: 84px; resize: vertical; }
+
+  .status-group {
+    display: flex;
+    gap: 6px;
+    margin-top: 16px;
+    flex-wrap: wrap;
+  }
+
+  .status-group button[aria-pressed="true"] {
+    background: var(--ink);
+    color: #fff;
+    border-color: var(--ink);
+  }
+
+  .dialog-actions {
+    display: flex;
+    gap: 8px;
+    justify-content: space-between;
+    align-items: center;
+    margin-top: 20px;
+    flex-wrap: wrap;
+  }
+
+  .dialog-actions .right { display: flex; gap: 8px; margin-left: auto; }
+
+  .primary {
+    background: var(--blue);
+    color: #fff;
+    border-color: var(--blue);
+  }
+
+  .primary:hover { background: var(--blue-deep); border-color: var(--blue-deep); color: #fff; }
+
+  .toast {
+    position: fixed;
+    left: 50%;
+    bottom: max(20px, env(safe-area-inset-bottom));
+    transform: translate(-50%, 12px);
+    background: var(--ink);
+    color: #fff;
+    padding: 10px 16px;
+    border-radius: 8px;
+    font-size: 0.88rem;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.25s ease, transform 0.25s ease;
+  }
+
+  .toast.show { opacity: 1; transform: translate(-50%, 0); }
+
+  [hidden] { display: none !important; }
+
+  @media (max-width: 480px) {
+    .toolbar .note { margin-left: 0; width: 100%; }
+    .big { font-size: 2rem; }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+      animation: none !important;
+      transition: none !important;
+    }
+  }
+</style>
+</head>
+<body>
+<div class="page">
+
+  <header>
+    <h1>AI Engineering, four-month plan</h1>
+    <div class="progress-row">
+      <div class="big"><span id="overall-done">0</span><small> / 64 tasks done</small></div>
+      <div class="track" aria-hidden="true"><span id="overall-bar"></span></div>
+    </div>
+    <div class="toolbar">
+      <button id="btn-download" type="button" title="Save a copy of all your progress as a file on this device">Download backup</button>
+      <button id="btn-restore" type="button" title="Load a backup file you downloaded earlier">Restore backup</button>
+      <input id="file-restore" type="file" accept="application/json" hidden>
+      <button id="btn-reset" type="button" class="danger" title="Go back to the default plan">Reset</button>
+      <span class="note" id="save-state" aria-live="polite"></span>
+    </div>
+  </header>
+
+  <main id="mandala" class="mandala" aria-label="Mandala grid"></main>
+
+  <section class="side-quests" aria-labelledby="side-title">
+    <h2 id="side-title">Side quests</h2>
+    <p class="side-intro">Extra projects outside the main plan. Tick subtasks as you go.</p>
+
+    <div id="side-list"></div>
+
+    <div class="quest add-quest">
+      <h3>Add a side quest</h3>
+      <div class="add-row">
+        <input id="quest-input" type="text" maxlength="80" placeholder="For example: Portfolio website" aria-label="New side quest name">
+        <button id="quest-add" type="button">Add</button>
+      </div>
+    </div>
+  </section>
+
+  <footer>
+    Click any box to edit it. Tick the corner box to mark a task done. Your progress is saved in this browser only.
+    <br>
+    <strong>Download backup</strong> saves your progress to a file, so you can keep it or move it to another device.
+    <strong>Restore backup</strong> loads that file back in.
+  </footer>
+</div>
+
+<dialog id="editor" aria-labelledby="ed-title">
+  <h2 id="ed-title">Task</h2>
+
+  <label for="ed-text" id="ed-text-label">Text</label>
+  <textarea id="ed-text" maxlength="160"></textarea>
+
+  <div id="ed-project-wrap" hidden>
+    <label for="ed-project">Project for this box</label>
+    <input id="ed-project" type="text" maxlength="120">
+  </div>
+
+  <div id="ed-status" class="status-group" role="group" aria-label="Status">
+    <button type="button" data-status="todo">To do</button>
+    <button type="button" data-status="doing">In progress</button>
+    <button type="button" data-status="done">Done</button>
+  </div>
+
+  <div class="dialog-actions">
+    <button type="button" id="ed-clear">Clear</button>
+    <div class="right">
+      <button type="button" id="ed-cancel">Cancel</button>
+      <button type="button" id="ed-save" class="primary">Save</button>
+    </div>
+  </div>
+</dialog>
+
+<div id="toast" class="toast" role="status"></div>
+
+<script>
+(function () {
+  "use strict";
+
+  const KEY = "mandala-progress-v2"; // same key as v2, so existing progress carries over
+  const BLOCK_POS = [0, 1, 2, 3, 5, 6, 7, 8];
+  const CELL_POS = [0, 1, 2, 3, 5, 6, 7, 8];
+
+  const PLAN = [
+    ["Python & OOP", "Bank account manager class",
+      ["Syntax & basics", "Functions & control flow", "Data structures", "Classes & objects", "Inheritance & polymorphism", "Encapsulation & error handling", "Modules & packages", "File read / write"]],
+    ["Data handling", "Preprocess a dataset for a model",
+      ["NumPy arrays", "Pandas DataFrames", "Clean missing values", "Encode & scale features", "Feature engineering", "Matplotlib & Seaborn plots", "Exploratory data analysis", "Train / test split"]],
+    ["PostgreSQL & DBMS", "Python app linked to Postgres",
+      ["SELECT, filters, sorting", "Joins", "Group by & aggregates", "Schema design & keys", "Indexes", "psql setup", "psycopg driver connection", "CRUD with parameterized queries"]],
+    ["ML & DL", "House price predictor",
+      ["Cross-validation", "Linear & logistic regression", "Decision trees & forests", "Evaluation metrics", "scikit-learn pipelines", "Neural network basics", "PyTorch or Keras model", "Hyperparameter tuning"]],
+    ["Model deployment", "Serve the model as a Docker API",
+      ["FastAPI endpoint", "Save & load models", "Docker basics", "Git & versioning", "Model registry", "Cloud hosting", "Logging & monitoring", "CI basics"]],
+    ["LLMs, RAG & vector DB", "Chat with your own notes",
+      ["Prompting basics", "LLM API calls", "Embeddings", "Vector database", "Chunking strategies", "RAG pipeline", "RAG evaluation", "Tool calling basics"]],
+    ["AI engineering concepts", "LLM output evaluator",
+      ["Tokens & context windows", "Fine-tuning vs RAG", "Latency & cost", "Guardrails & safety", "Prompt evaluation sets", "AI system design", "Observability for LLMs", "Security basics"]],
+    ["End-to-end capstone", "Deployed app solving a real problem",
+      ["Pick a real problem", "Requirements & design", "Backend API", "Database layer", "AI feature", "Authentication", "Deploy online", "README & demo video"]]
+  ];
+
+  function defaultSideQuests() {
+    return [
+      { title: "AI attendance system", tasks: [
+        { text: "Face recognition", status: "todo" },
+        { text: "Voice recognition", status: "todo" },
+        { text: "Authentication", status: "todo" },
+        { text: "Authorization", status: "todo" }
+      ] }
+    ];
+  }
+
+  function freshState() {
+    return {
+      goal: "Gen AI Specialist / AI Engineer",
+      pillars: PLAN.map(([name, project, tasks]) => ({
+        name,
+        project,
+        cells: tasks.map(text => ({ text, status: "todo" }))
+      })),
+      sideQuests: defaultSideQuests()
+    };
+  }
+
+  const STATUSES = ["todo", "doing", "done"];
+
+  function validTasks(list) {
+    return Array.isArray(list) && list.every(c => c && typeof c.text === "string" && STATUSES.includes(c.status));
+  }
+
+  function isValid(s) {
+    return s && typeof s.goal === "string" && Array.isArray(s.pillars) && s.pillars.length === 8 &&
+      s.pillars.every(p => p && typeof p.name === "string" && typeof p.project === "string" &&
+        Array.isArray(p.cells) && p.cells.length === 8 && validTasks(p.cells));
+  }
+
+  function load() {
+    try {
+      const raw = localStorage.getItem(KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (isValid(parsed)) {
+          const quests = Array.isArray(parsed.sideQuests) &&
+            parsed.sideQuests.every(q => q && typeof q.title === "string" && validTasks(q.tasks));
+          if (!quests) parsed.sideQuests = defaultSideQuests();
+          return parsed;
+        }
+      }
+    } catch (e) { /* fall back to the default plan */ }
+    return freshState();
+  }
+
+  let state = load();
+  let editing = null;
+  let editStatus = "todo";
+  let lastDone = null;
+
+  function persist() {
+    const note = document.getElementById("save-state");
+    try {
+      localStorage.setItem(KEY, JSON.stringify(state));
+      note.textContent = "Saved in this browser";
+    } catch (e) {
+      note.textContent = "Browser storage unavailable, progress will not be kept";
+    }
+  }
+
+  function el(tag, cls, text) {
+    const n = document.createElement(tag);
+    if (cls) n.className = cls;
+    if (text != null) n.textContent = text;
+    return n;
+  }
+
+  function activate(node, handler) {
+    node.addEventListener("keydown", e => {
+      if (e.key === "Enter" || e.key === " ") {
+        e.preventDefault();
+        handler(e);
+      }
+    });
+  }
+
+  function countDone(list) {
+    return list.filter(c => c.status === "done").length;
+  }
+
+  /* ---------- Mandala ---------- */
+
+  function coreCell(p) {
+    const P = state.pillars[p];
+    const done = countDone(P.cells);
+    const d = el("div", "cell core");
+    d.tabIndex = 0;
+    d.setAttribute("role", "button");
+    d.setAttribute("aria-label", `${P.name}. Project: ${P.project}. ${done} of 8 done. Edit.`);
+    d.append(
+      el("span", "core-name", P.name || "Untitled"),
+      el("span", "core-project", P.project || "Add a project"),
+      el("span", "core-count", `${done} / 8`)
+    );
+    const open = () => openEditor({ kind: "pillar", p });
+    d.addEventListener("click", open);
+    activate(d, open);
+    return d;
+  }
+
+  function goalCell() {
+    const d = el("div", "cell goal");
+    d.tabIndex = 0;
+    d.setAttribute("role", "button");
+    d.setAttribute("aria-label", "Goal. Edit.");
+    d.append(el("span", "goal-text", state.goal));
+    const open = () => openEditor({ kind: "goal" });
+    d.addEventListener("click", open);
+    activate(d, open);
+    return d;
+  }
+
+  function taskCell(p, t) {
+    const c = state.pillars[p].cells[t];
+    const key = `${p}-${t}`;
+    const d = el("div", "cell " + c.status + (lastDone === key ? " pop" : ""));
+    if (!c.text) d.classList.add("empty");
+    d.tabIndex = 0;
+    d.setAttribute("role", "button");
+    d.setAttribute("aria-label", `Task: ${c.text || "empty"}, ${c.status}. Edit.`);
+
+    const chk = el("span", "check", c.status === "done" ? "✓" : "");
+    chk.tabIndex = 0;
+    chk.setAttribute("role", "checkbox");
+    chk.setAttribute("aria-checked", String(c.status === "done"));
+    chk.setAttribute("aria-label", "Mark done");
+
+    d.append(el("span", "txt", c.text || "Add a task"), chk);
+
+    const open = () => openEditor({ kind: "task", p, t });
+    d.addEventListener("click", open);
+    activate(d, open);
+
+    const toggle = e => {
+      e.stopPropagation();
+      c.status = c.status === "done" ? "todo" : "done";
+      lastDone = c.status === "done" ? key : null;
+      persist();
+      render();
+    };
+    chk.addEventListener("click", toggle);
+    activate(chk, toggle);
+
+    return d;
+  }
+
+  function render() {
+    const mandala = document.getElementById("mandala");
+    mandala.textContent = "";
+
+    for (let b = 0; b < 9; b++) {
+      const block = el("div", "block" + (b === 4 ? " goal-block" : ""));
+      for (let c = 0; c < 9; c++) {
+        if (c === 4) {
+          block.append(b === 4 ? goalCell() : coreCell(BLOCK_POS.indexOf(b)));
+        } else if (b === 4) {
+          block.append(coreCell(BLOCK_POS.indexOf(c)));
+        } else {
+          block.append(taskCell(BLOCK_POS.indexOf(b), CELL_POS.indexOf(c)));
+        }
+      }
+      mandala.append(block);
+    }
+
+    updateOverall();
+    lastDone = null;
+  }
+
+  function updateOverall() {
+    let done = 0;
+    state.pillars.forEach(p => { done += countDone(p.cells); });
+    document.getElementById("overall-done").textContent = done;
+    document.getElementById("overall-bar").style.width = (done / 64 * 100) + "%";
+  }
+
+  /* ---------- Side quests ---------- */
+
+  function saveAndRenderSide() {
+    persist();
+    renderSide();
+  }
+
+  function renderSide() {
+    const list = document.getElementById("side-list");
+    list.textContent = "";
+
+    state.sideQuests.forEach((q, qi) => {
+      const art = el("article", "quest");
+
+      const head = el("div", "quest-head");
+      const title = el("h3", "quest-title", q.title);
+      const meta = el("span", "quest-meta", `${countDone(q.tasks)} / ${q.tasks.length} done`);
+      const remove = el("button", "icon-btn", "Remove quest");
+      remove.type = "button";
+      remove.setAttribute("aria-label", `Remove side quest ${q.title}`);
+      remove.addEventListener("click", () => {
+        if (!window.confirm(`Remove the side quest "${q.title}" and its subtasks?`)) return;
+        state.sideQuests.splice(qi, 1);
+        saveAndRenderSide();
+      });
+      head.append(title, meta, remove);
+
+      const ul = el("ul", "subtasks");
+      q.tasks.forEach((t, ti) => {
+        const isDone = t.status === "done";
+        const li = el("li", isDone ? "done" : "");
+
+        const cb = el("button", "sub-check", isDone ? "✓" : "");
+        cb.type = "button";
+        cb.setAttribute("role", "checkbox");
+        cb.setAttribute("aria-checked", String(isDone));
+        cb.setAttribute("aria-label", `Mark ${t.text} done`);
+        cb.addEventListener("click", () => {
+          t.status = t.status === "done" ? "todo" : "done";
+          saveAndRenderSide();
+        });
+
+        const text = el("span", "sub-text", t.text);
+
+        const del = el("button", "icon-btn", "×");
+        del.type = "button";
+        del.setAttribute("aria-label", `Remove subtask ${t.text}`);
+        del.addEventListener("click", () => {
+          q.tasks.splice(ti, 1);
+          saveAndRenderSide();
+        });
+
+        li.append(cb, text, del);
+        ul.append(li);
+      });
+
+      const addRow = el("div", "add-row");
+      const input = el("input");
+      input.type = "text";
+      input.maxLength = 120;
+      input.placeholder = "Add a subtask";
+      input.setAttribute("aria-label", `New subtask for ${q.title}`);
+      const add = el("button", "", "Add");
+      add.type = "button";
+      const doAdd = () => {
+        const v = input.value.trim();
+        if (!v) return;
+        q.tasks.push({ text: v, status: "todo" });
+        saveAndRenderSide();
+      };
+      add.addEventListener("click", doAdd);
+      input.addEventListener("keydown", e => {
+        if (e.key === "Enter") {
+          e.preventDefault();
+          doAdd();
+        }
+      });
+      addRow.append(input, add);
+
+      art.append(head, ul, addRow);
+      list.append(art);
+    });
+
+    if (state.sideQuests.length === 0) {
+      list.append(el("p", "side-intro", "No side quests yet. Add one below."));
+    }
+  }
+
+  const questInput = document.getElementById("quest-input");
+  function addQuest() {
+    const v = questInput.value.trim();
+    if (!v) return;
+    state.sideQuests.push({ title: v, tasks: [] });
+    questInput.value = "";
+    saveAndRenderSide();
+  }
+  document.getElementById("quest-add").addEventListener("click", addQuest);
+  questInput.addEventListener("keydown", e => {
+    if (e.key === "Enter") {
+      e.preventDefault();
+      addQuest();
+    }
+  });
+
+  /* ---------- Editor ---------- */
+
+  const dialog = document.getElementById("editor");
+  const edText = document.getElementById("ed-text");
+  const edTextLabel = document.getElementById("ed-text-label");
+  const edProject = document.getElementById("ed-project");
+  const edProjectWrap = document.getElementById("ed-project-wrap");
+  const edStatus = document.getElementById("ed-status");
+
+  function markStatus() {
+    edStatus.querySelectorAll("button").forEach(b => {
+      b.setAttribute("aria-pressed", String(b.dataset.status === editStatus));
+    });
+  }
+
+  function openEditor(target) {
+    editing = target;
+    const title = document.getElementById("ed-title");
+
+    if (target.kind === "task") {
+      const c = state.pillars[target.p].cells[target.t];
+      title.textContent = "Task";
+      edTextLabel.textContent = "What is this task?";
+      edText.value = c.text;
+      edText.maxLength = 160;
+      editStatus = c.status;
+      edStatus.hidden = false;
+      edProjectWrap.hidden = true;
+    } else if (target.kind === "pillar") {
+      const P = state.pillars[target.p];
+      title.textContent = "Box";
+      edTextLabel.textContent = "Box name";
+      edText.value = P.name;
+      edText.maxLength = 60;
+      edProject.value = P.project;
+      edStatus.hidden = true;
+      edProjectWrap.hidden = false;
+    } else {
+      title.textContent = "Goal";
+      edTextLabel.textContent = "Goal";
+      edText.value = state.goal;
+      edText.maxLength = 80;
+      edStatus.hidden = true;
+      edProjectWrap.hidden = true;
+    }
+
+    markStatus();
+    dialog.showModal();
+    edText.focus();
+  }
+
+  function closeEditor() {
+    editing = null;
+    dialog.close();
+  }
+
+  function saveEditor() {
+    if (!editing) return;
+    const val = edText.value.trim();
+    if (editing.kind === "task") {
+      const c = state.pillars[editing.p].cells[editing.t];
+      c.text = val;
+      c.status = editStatus;
+    } else if (editing.kind === "pillar") {
+      const P = state.pillars[editing.p];
+      P.name = val || "Untitled";
+      P.project = edProject.value.trim();
+    } else {
+      state.goal = val || "Goal";
+    }
+    persist();
+    closeEditor();
+    render();
+  }
+
+  edStatus.querySelectorAll("button").forEach(b => {
+    b.addEventListener("click", () => {
+      editStatus = b.dataset.status;
+      markStatus();
+    });
+  });
+
+  document.getElementById("ed-save").addEventListener("click", saveEditor);
+  document.getElementById("ed-cancel").addEventListener("click", closeEditor);
+  document.getElementById("ed-clear").addEventListener("click", () => {
+    edText.value = "";
+    if (!edStatus.hidden) {
+      editStatus = "todo";
+      markStatus();
+    }
+  });
+
+  [edText, edProject].forEach(input => {
+    input.addEventListener("keydown", e => {
+      if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) {
+        e.preventDefault();
+        saveEditor();
+      }
+    });
+  });
+
+  dialog.addEventListener("close", () => { editing = null; });
+
+  /* ---------- Toolbar ---------- */
+
+  let toastTimer;
+  function toast(msg) {
+    const t = document.getElementById("toast");
+    t.textContent = msg;
+    t.classList.add("show");
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => t.classList.remove("show"), 2200);
+  }
+
+  document.getElementById("btn-download").addEventListener("click", () => {
+    const blob = new Blob([JSON.stringify(state, null, 2)], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    const a = el("a");
+    a.href = url;
+    a.download = "ai-engineering-mandala-backup.json";
+    document.body.append(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    toast("Backup downloaded");
+  });
+
+  const restoreInput = document.getElementById("file-restore");
+  document.getElementById("btn-restore").addEventListener("click", () => restoreInput.click());
+
+  restoreInput.addEventListener("change", () => {
+    const file = restoreInput.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      try {
+        const parsed = JSON.parse(reader.result);
+        if (!isValid(parsed)) throw new Error("bad shape");
+        if (!Array.isArray(parsed.sideQuests)) parsed.sideQuests = defaultSideQuests();
+        state = parsed;
+        persist();
+        render();
+        renderSide();
+        toast("Backup restored");
+      } catch (e) {
+        toast("That file is not a valid backup");
+      }
+    };
+    reader.readAsText(file);
+    restoreInput.value = "";
+  });
+
+  document.getElementById("btn-reset").addEventListener("click", () => {
+    if (!window.confirm("Reset everything to the default plan? Your edits, side quests and progress will be lost.")) return;
+    state = freshState();
+    persist();
+    render();
+    renderSide();
+    toast("Reset to the default plan");
+  });
+
+  persist();
+  render();
+  renderSide();
+})();
+</script>
+</body>
+</html>
